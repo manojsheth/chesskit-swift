@@ -125,6 +125,11 @@ public enum PGNParser {
 
         // movetext
 
+        // The comment before the first move (kept on the root placeholder by `parse`).
+        if !game.moves.rootMove.comment.isEmpty {
+            pgn += "{\(game.moves.rootMove.comment)} "
+        }
+
         for element in game.moves.pgnRepresentation {
             switch element {
             case let .whiteNumber(number):

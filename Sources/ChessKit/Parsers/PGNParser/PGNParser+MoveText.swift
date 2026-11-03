@@ -138,7 +138,7 @@ extension PGNParser {
       
       // Handle a comment at the beginning of the movetext.
       if case let .comment(comment) = currentToken {
-        game.annotate(moveAt: .minimum, comment: comment)
+        game.annotate(moveAt: game.startingIndex, comment: comment)
         currentToken = iterator.next()
       }
       

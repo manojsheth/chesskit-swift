@@ -25,6 +25,16 @@ struct PGNParserTests {
     #expect(PGNParser.convert(game: game) == "1. e4 e5 2. Nf3 Nc6 3. Bc4")
   }
 
+  @Test func pgnKeepsTheCommentBeforeTheFirstMove() throws {
+    let pgn = "{Built from your games.} 1. e4 {Mine.} e5 (1... c5) 2. Nf3"
+    let game = try PGNParser.parse(pgn: pgn)
+    #expect(PGNParser.convert(game: game) == pgn)
+    #expect(try PGNParser.parse(pgn: PGNParser.convert(game: game)) == game)
+
+    let fromFEN = "[FEN \"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1\"]\n\n{After 1. e4.} 1... c5 2. Nf3 *"
+    #expect(PGNParser.convert(game: try PGNParser.parse(pgn: fromFEN)).hasSuffix("{After 1. e4.} 1... c5 2. Nf3"))
+  }
+
   @Test func pgnFromEmptyGame() {
     #expect(PGNParser.convert(game: Game()) == "")
   }
