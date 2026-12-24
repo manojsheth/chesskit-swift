@@ -100,6 +100,8 @@ public struct Game: Codable, Hashable, Sendable {
           if !move.comment.isEmpty && move.comment != existingMove.comment {
               if finalComment.isEmpty {
                   finalComment = move.comment
+              } else if let merged = MoveComment.merged(finalComment, move.comment) {
+                  finalComment = merged
               } else {
                   // Append with a newline for clarity.
                   finalComment += "\n\(move.comment)"

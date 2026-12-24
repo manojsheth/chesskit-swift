@@ -310,7 +310,8 @@ public enum PGNParser {
             if let sourceRootComment = source.moves.dictionary[source.startingIndex]?.move.comment, !sourceRootComment.isEmpty {
                 if let destRootMove = destination.moves.dictionary[destination.startingIndex]?.move {
                     let existingComment = destRootMove.comment
-                    let newComment = existingComment.isEmpty ? sourceRootComment : "\(existingComment) -- \(sourceRootComment)"
+                    let newComment = existingComment.isEmpty ? sourceRootComment
+                        : MoveComment.merged(existingComment, sourceRootComment) ?? "\(existingComment) -- \(sourceRootComment)"
                     destination.annotate(moveAt: destination.startingIndex, comment: newComment)
                 }
             }
@@ -332,7 +333,8 @@ public enum PGNParser {
         if let sourceRootComment = source.moves.dictionary[source.startingIndex]?.move.comment, !sourceRootComment.isEmpty {
             if let destinationMove = destination.moves[mergeIndex] {
                 let existingComment = destinationMove.comment
-                let newComment = existingComment.isEmpty ? sourceRootComment : "\(existingComment) -- \(sourceRootComment)"
+                let newComment = existingComment.isEmpty ? sourceRootComment
+                        : MoveComment.merged(existingComment, sourceRootComment) ?? "\(existingComment) -- \(sourceRootComment)"
                 destination.annotate(moveAt: mergeIndex, assessment: destinationMove.assessment, comment: newComment)
             }
         }
@@ -362,7 +364,13 @@ public enum PGNParser {
                 var needsUpdate = false
 
                 // Merge comments
-                if !sourceMove.comment.isEmpty {
+                if !sourceMove.comment.isEmpty, !existingMove.comment.isEmpty,
+                   let merged = MoveComment.merged(existingMove.comment, sourceMove.comment) {
+                    if merged != existingMove.comment {
+                        existingMove.comment = merged
+                        needsUpdate = true
+                    }
+                } else if !sourceMove.comment.isEmpty {
                     let existingComments = existingMove.comment.components(separatedBy: " -- ")
                     let trimmedSourceComment = sourceMove.comment.trimmingCharacters(in: .whitespacesAndNewlines)
 
