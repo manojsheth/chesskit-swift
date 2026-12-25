@@ -115,6 +115,31 @@ struct MoveCommentTests {
     #expect(study.pgn.contains("1. e4 {<%AI B.> <%stats eval: 0.2> mine} e5 {<%AI New.>} (1... c5 {mine too})"))
   }
 
+  /// Two versions that mark a move differently: the study keeps its mark, and no "[$6]" becomes the user's note.
+  @Test func aDifferentMarkIsNotANote() throws {
+    func game(_ mark: Move.Assessment, _ comment: String) throws -> Game {
+      var game = try PGNParser.parse(pgn: "1. e4 *")
+      game.annotate(moveAt: game.moves.future(for: game.moves.startIndex)[0], assessment: mark, comment: comment)
+      return game
+    }
+    func merged(_ comment: String, _ other: String, isUpdate: Bool = false) throws -> Move? {
+      var study = try game(.mistake, comment)
+      try PGNParser.merge(source: game(.dubious, other), into: &study, sourceIsNewer: isUpdate)
+      return study.moves[study.moves.future(for: study.moves.startIndex)[0]]
+    }
+    let updated = try merged("eval: 0.1 mine", "<%AI B.> <%stats eval: 0.2>", isUpdate: true)
+    #expect(updated?.assessment == .mistake)
+    #expect(updated?.comment == "<%AI B.> <%stats eval: 0.2> mine")
+    #expect(try merged("", "", isUpdate: true)?.comment == "")
+
+    // Two studies merged: the same where there are tags; without them the text is written as before, but isn't a note.
+    #expect(try merged("<%AI A.>", "<%AI B.>")?.comment == "<%AI A.>")
+    #expect(try merged("mine", "")?.comment == "mine [$6]")
+    #expect(MoveComment("mine [$6]").note == "mine")
+    // One written by an earlier merge goes with the older data.
+    #expect(MoveComment.merged("eval: 0.1 [Nf6] [$6]", "<%AI B.> <%stats eval: 0.2>", secondIsNewer: true) == "<%AI B.> <%stats eval: 0.2>")
+  }
+
   @Test func gamesWithTheSameMovesMergeByPart() throws {
     let pgn = """
       [Event "a"]

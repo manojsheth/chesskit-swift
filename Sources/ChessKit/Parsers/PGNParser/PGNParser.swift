@@ -392,7 +392,8 @@ public enum PGNParser {
                 if sourceMove.assessment != .null && sourceMove.assessment != existingMove.assessment {
                     if existingMove.assessment == .null {
                         existingMove.assessment = sourceMove.assessment
-                    } else {
+                    } else if !sourceIsNewer && !MoveComment.isTagged(existingMove.comment) {
+                        // Not in a comment with tags, nor in a study's update: it would be read as the user's note.
                         let annotationText = "[\(sourceMove.assessment.rawValue)]"
                         if !existingMove.comment.contains(annotationText) {
                             if existingMove.comment.isEmpty {

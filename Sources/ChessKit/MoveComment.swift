@@ -120,8 +120,9 @@ public struct MoveComment: Equatable, Sendable {
   }
 
   /// The generator's data in a comment without tags (spec §3): the eval and its line, the game counts, the labels,
-  /// where the move comes from, the opening's name, the pointer to another line, the end of the game. The last four, the
+  /// where the move comes from, the opening's name, the pointer to another line, the end of the game. The next four, the
   /// draws in the game counts and the longer labels are the wordings of the library's versions before November 2026.
+  /// "[$6]" is a second mark that merging two games wrote into the comment.
   private static let data = try! NSRegularExpression(pattern: [
     #"\beval:\s*#?-?\d+(?:\.\d+)?(?:\s*\[[^\]]*\])?"#,
     #"\bGames:\s*\d+\s*\(W:\s*\d+%\s*B:\s*\d+%(?:\s*D:\s*\d+%)?\)"#,
@@ -135,6 +136,7 @@ public struct MoveComment: Equatable, Sendable {
     #"\(Advantage stop:\s*[^)]+\)"#,
     #"\bEnd of DB\."#,
     #"\bno games in database\. continuing best line\."#,
+    #"\[\$[1-9]\]"#,
   ].joined(separator: "|"))
 
   /// A quick check before the expression runs: most comments of imported studies hold none of it.
