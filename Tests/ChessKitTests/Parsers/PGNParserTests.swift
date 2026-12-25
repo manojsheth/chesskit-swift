@@ -168,6 +168,18 @@ struct PGNParserTests {
     #expect(game.moves[.init(number: 36, color: .white)]?.checkState == .check)
   }
 
+  /// A move can have a mark and a comment, in either order. Every mark in the app's library stands before a comment.
+  @Test func aMarkAndACommentStayTogether() throws {
+    func moves(_ game: Game) -> [String] {
+      game.moves.indices.compactMap { game.moves[$0] }.filter { !$0.comment.isEmpty || $0.assessment != .null }
+        .map { "\($0.sanWithAssessment) \($0.comment)" }.sorted()
+    }
+    let game = try PGNParser.parse(pgn: "1. e4 $1 {a} e5 {b} $2 (1... f6?! {c} $16 2. d4) 2. Nf3!? {d} (2. f4 $4) Nc6 {e} *")
+    #expect(moves(game) == ["Nc6 e", "Nf3!? d", "e4! a", "e5? b", "f4?? ", "f6?! c"])
+    #expect(game.positions.values.contains { $0.assessment.rawValue == "$16" })
+    #expect(moves(try PGNParser.parse(pgn: game.pgn)) == moves(game))
+  }
+
   @Test func numberlessMoveTextParsing() throws {
     let game = try PGNParser.parse(pgn: "e4 e5 Nf3")
     #expect(game.moves[.init(number: 1, color: .white)]?.san == "e4")

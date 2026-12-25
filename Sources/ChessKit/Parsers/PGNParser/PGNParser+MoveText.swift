@@ -237,12 +237,13 @@ extension PGNParser {
           }
 
           if let moveAssessment {
-            game.annotate(moveAt: currentMoveIndex, assessment: moveAssessment)
+            // `annotate` sets both: a comment before the mark, or a mark before the comment ("Nb6 $4 {…}"), stays.
+            game.annotate(moveAt: currentMoveIndex, assessment: moveAssessment, comment: game.moves[currentMoveIndex]?.comment ?? "")
           } else {
             throw .invalidAnnotation(annotation)
           }
         case let .comment(comment):
-          game.annotate(moveAt: currentMoveIndex, comment: comment)
+          game.annotate(moveAt: currentMoveIndex, assessment: game.moves[currentMoveIndex]?.assessment ?? .null, comment: comment)
         case .variationStart:
           variationStack.push(currentMoveIndex)
             currentMoveIndex = game.moves.index(before: currentMoveIndex)

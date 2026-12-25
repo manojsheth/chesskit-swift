@@ -26,7 +26,8 @@ import Foundation
 public enum GameCodec {
 
   // 2: FEN starts store `enPassantIsPossible` as checked by FENParser (was: always true).
-  public static let version: UInt8 = 2
+  // 3: moves with a mark and a comment keep the mark (PGNParser lost it).
+  public static let version: UInt8 = 3
   private static let magic: [UInt8] = Array("PGNC".utf8)
 
   // MARK: Encode
