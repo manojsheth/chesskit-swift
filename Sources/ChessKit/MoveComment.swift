@@ -67,8 +67,9 @@ public struct MoveComment: Equatable, Sendable {
   // MARK: Merging
 
   /// One comment from two on the same move: one Coach text, one block of data, and both notes. `nil` when neither
-  /// uses the tags: such comments are merged as plain text.
-  static func merged(_ first: String, _ second: String) -> String? {
+  /// uses the tags: such comments are merged as plain text. With `secondIsNewer`, a corrected Coach text and newer data
+  /// replace the first comment's.
+  static func merged(_ first: String, _ second: String, secondIsNewer: Bool = false) -> String? {
     guard isTagged(first) || isTagged(second) else { return nil }
     if first == second { return first }
     var result = MoveComment(first)
@@ -79,6 +80,7 @@ public struct MoveComment: Equatable, Sendable {
     // only points to another line gives way to the one with the explanation.
     let otherIsBetter = (result.coach.isEmpty && !other.coach.isEmpty)
       || (result.pointsElsewhere && !other.pointsElsewhere && !other.coach.isEmpty)
+      || (secondIsNewer && result.coach.isEmpty == other.coach.isEmpty && result.pointsElsewhere == other.pointsElsewhere)
     if otherIsBetter {
       result.coach = other.coach
       if !other.stats.isEmpty { result.stats = other.stats }
@@ -118,22 +120,29 @@ public struct MoveComment: Equatable, Sendable {
   }
 
   /// The generator's data in a comment without tags (spec §3): the eval and its line, the game counts, the labels,
-  /// where the move comes from, the opening's name, the pointer to another line, the end of the game.
+  /// where the move comes from, the opening's name, the pointer to another line, the end of the game. The last four, the
+  /// draws in the game counts and the longer labels are the wordings of the library's versions before November 2026.
   private static let data = try! NSRegularExpression(pattern: [
     #"\beval:\s*#?-?\d+(?:\.\d+)?(?:\s*\[[^\]]*\])?"#,
-    #"\bGames:\s*\d+\s*\(W:\s*\d+%\s*B:\s*\d+%\)"#,
-    #"\[(?:Punishing Trap!|Dangerous!|Conversion line|Engine move: no human line|Engine Prep|All human moves pruned\. Extrapolating Engine line\.)\]"#,
+    #"\bGames:\s*\d+\s*\(W:\s*\d+%\s*B:\s*\d+%(?:\s*D:\s*\d+%)?\)"#,
+    #"\[(?:Punishing Trap!|Dangerous!|Dangerous Sideline!|Conversion line|Engine move: no human line|Engine Prep|All human moves pruned\. Extrapolating Engine line\.)\]"#,
     #"\(Human(?: prep)?:\s*[^)]+\)"#,
-    #"\(overwhelming advantage\)"#,
+    #"\(overwhelming advantage(?:, continuing best line)?\)"#,
     #"\[[A-E]\d{2}\s+[^\]]+\]"#,
     #"\(see\s*--\s*[^)]+\)"#,
-    #"\bGame Over\b"#,
+    #"\bGame Over\b(?::\s*(?:1-0|0-1|1/2-1/2))?"#,
+    #"\(Autopilot\)"#,
+    #"\(Advantage stop:\s*[^)]+\)"#,
+    #"\bEnd of DB\."#,
+    #"\bno games in database\. continuing best line\."#,
   ].joined(separator: "|"))
 
   /// A quick check before the expression runs: most comments of imported studies hold none of it.
   private static func mayHoldData(_ comment: String) -> Bool {
     comment.contains("eval:") || comment.contains("Games:") || comment.contains("[") || comment.contains("(see")
       || comment.contains("(Human") || comment.contains("(overwhelming") || comment.contains("Game Over")
+      || comment.contains("(Autopilot)") || comment.contains("(Advantage stop:") || comment.contains("End of DB.")
+      || comment.contains("no games in database.")
   }
 
   private static func takeData(from text: inout String) -> String {

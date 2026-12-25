@@ -44,6 +44,22 @@ struct MoveCommentTests {
     #expect(old.text == "eval: -0.20 [Nf6 e5] (Human prep: 12% of masters) my idea")
   }
 
+  /// The wordings of the library's versions before November 2026.
+  @Test(arguments: [
+    "Games: 18333451 (W: 49% B: 46% D: 3%)", "Games: 70 (W: 42% B: 54% D: 2%) [Dangerous Sideline!]",
+    "eval: -1.85 [cxd4 Nxf4] (overwhelming advantage, continuing best line)",
+    "eval: #-1 (overwhelming advantage, continuing best line) Game Over: 0-1", "eval: #1 Game Over: 1-0", "Game Over: 1/2-1/2",
+    "no games in database. continuing best line. eval: -1.36", "(Autopilot)", "eval: -0.04 End of DB.",
+    "eval: 1.72 [Bg7 Nc3] (Advantage stop: Eval +1.72, Mat +1)", "eval: #1 (Advantage stop: Eval +100.00, Mat +-3) Game Over: 1-0",
+  ])
+  func olderDataIsNotANoteEither(text: String) {
+    let comment = MoveComment(text)
+    #expect(comment.note.isEmpty)
+    #expect(comment.stats == text)
+    #expect(MoveComment(text + " my idea").note == "my idea")
+    #expect(MoveComment.merged(text, "<%AI New.> <%stats eval: 0.1>", secondIsNewer: true) == "<%AI New.> <%stats eval: 0.1>")
+  }
+
   @Test func brokenTagsAreText() {
     #expect(MoveComment("<%AI never closed").note == "<%AI never closed")
     #expect(MoveComment("<%AIR quality>").note == "<%AIR quality>")
@@ -79,6 +95,24 @@ struct MoveCommentTests {
     let real = "<%AI Real.> <%stats Games: 5 (W: 40% B: 40%)>"
     #expect(MoveComment.merged(pointer, real) == real)
     #expect(MoveComment.merged(real, pointer) == real)
+  }
+
+  /// A study updated by merging: the newer version's text and data replace the older ones, the notes stay.
+  @Test func aNewerVersionsTextWins() throws {
+    let old = "<%AI A.> <%stats eval: 0.1> mine"
+    let new = "<%AI B.> <%stats eval: 0.2>"
+    #expect(MoveComment.merged(old, new, secondIsNewer: true) == "<%AI B.> <%stats eval: 0.2> mine")
+    #expect(MoveComment.merged(old, "<%AI B.>", secondIsNewer: true) == "<%AI B.> <%stats eval: 0.1> mine")
+    #expect(MoveComment.merged(old, "<%stats eval: 0.2>", secondIsNewer: true) == old)
+    #expect(MoveComment.merged("<%stats eval: 0.1> mine", "<%stats eval: 0.2>", secondIsNewer: true) == "<%stats eval: 0.2> mine")
+    let pointer = "<%AI Transposes to another line already covered in this study.> <%stats (see -- 8/8/8/8/8/8/8/8 w - -)>"
+    #expect(MoveComment.merged(old, pointer, secondIsNewer: true) == old)
+    #expect(MoveComment.merged(pointer, new, secondIsNewer: true) == new)
+
+    var study = try PGNParser.parse(pgn: "1. e4 {\(old)} e5 (1... c5 {mine too}) *")
+    let update = try PGNParser.parse(pgn: "1. e4 {\(new)} e5 {<%AI New.>} *")
+    try PGNParser.merge(source: update, into: &study, sourceIsNewer: true)
+    #expect(study.pgn.contains("1. e4 {<%AI B.> <%stats eval: 0.2> mine} e5 {<%AI New.>} (1... c5 {mine too})"))
   }
 
   @Test func gamesWithTheSameMovesMergeByPart() throws {

@@ -87,14 +87,16 @@ public enum PGNParser {
     /// - Parameters:
     ///   - source: The `Game` containing the moves to merge.
     ///   - destination: The `Game` to merge the moves into. This game will be modified.
+    ///   - sourceIsNewer: The source is a newer version of the destination: its tagged comments' Coach texts and data
+    ///     replace the older ones. Notes outside the tags are kept from both either way.
     /// - Throws: An error if the games do not share the same starting position, or if a merge point cannot be found for different starting positions.
-    public static func merge(source: Game, into destination: inout Game) throws {
+    public static func merge(source: Game, into destination: inout Game, sourceIsNewer: Bool = false) throws {
         // Fallback for direct API calls to build an index instantly before delegating to fastMerge
         var fenIndex: [String: MoveTree.Index] = [:]
         for (idx, pos) in destination.positions {
             fenIndex[boardStateKey(for: pos)] = idx
         }
-        try fastMerge(source: source, into: &destination, fenIndex: &fenIndex)
+        try fastMerge(source: source, into: &destination, fenIndex: &fenIndex, sourceIsNewer: sourceIsNewer)
     }
 
     /// Converts a ``Game`` object into a PGN string.
@@ -296,7 +298,7 @@ public enum PGNParser {
         return games
     }
     
-    private static func fastMerge(source: Game, into destination: inout Game, fenIndex: inout [String: MoveTree.Index]) throws {
+    private static func fastMerge(source: Game, into destination: inout Game, fenIndex: inout [String: MoveTree.Index], sourceIsNewer: Bool = false) throws {
         guard let sourceStartingPosition = source.startingPosition,
               let destinationStartingPosition = destination.startingPosition else {
             return
@@ -311,7 +313,7 @@ public enum PGNParser {
                 if let destRootMove = destination.moves.dictionary[destination.startingIndex]?.move {
                     let existingComment = destRootMove.comment
                     let newComment = existingComment.isEmpty ? sourceRootComment
-                        : MoveComment.merged(existingComment, sourceRootComment) ?? "\(existingComment) -- \(sourceRootComment)"
+                        : MoveComment.merged(existingComment, sourceRootComment, secondIsNewer: sourceIsNewer) ?? "\(existingComment) -- \(sourceRootComment)"
                     destination.annotate(moveAt: destination.startingIndex, comment: newComment)
                 }
             }
@@ -321,7 +323,8 @@ public enum PGNParser {
                 into: &destination,
                 sourceParentIndex: source.startingIndex,
                 mergedParentIndex: destination.startingIndex,
-                fenIndex: &fenIndex
+                fenIndex: &fenIndex,
+                sourceIsNewer: sourceIsNewer
             )
             return
         }
@@ -334,7 +337,7 @@ public enum PGNParser {
             if let destinationMove = destination.moves[mergeIndex] {
                 let existingComment = destinationMove.comment
                 let newComment = existingComment.isEmpty ? sourceRootComment
-                        : MoveComment.merged(existingComment, sourceRootComment) ?? "\(existingComment) -- \(sourceRootComment)"
+                        : MoveComment.merged(existingComment, sourceRootComment, secondIsNewer: sourceIsNewer) ?? "\(existingComment) -- \(sourceRootComment)"
                 destination.annotate(moveAt: mergeIndex, assessment: destinationMove.assessment, comment: newComment)
             }
         }
@@ -344,11 +347,12 @@ public enum PGNParser {
             into: &destination,
             sourceParentIndex: source.startingIndex,
             mergedParentIndex: mergeIndex,
-            fenIndex: &fenIndex
+            fenIndex: &fenIndex,
+            sourceIsNewer: sourceIsNewer
         )
     }
 
-    private static func fastMergeMoves(from sourceGame: Game, into mergedGame: inout Game, sourceParentIndex: MoveTree.Index, mergedParentIndex: MoveTree.Index, fenIndex: inout [String: MoveTree.Index]) {
+    private static func fastMergeMoves(from sourceGame: Game, into mergedGame: inout Game, sourceParentIndex: MoveTree.Index, mergedParentIndex: MoveTree.Index, fenIndex: inout [String: MoveTree.Index], sourceIsNewer: Bool) {
         let sourceVariations = sourceGame.moves.variations(for: sourceParentIndex)
 
         for sourceMoveIndex in sourceVariations {
@@ -365,7 +369,7 @@ public enum PGNParser {
 
                 // Merge comments
                 if !sourceMove.comment.isEmpty, !existingMove.comment.isEmpty,
-                   let merged = MoveComment.merged(existingMove.comment, sourceMove.comment) {
+                   let merged = MoveComment.merged(existingMove.comment, sourceMove.comment, secondIsNewer: sourceIsNewer) {
                     if merged != existingMove.comment {
                         existingMove.comment = merged
                         needsUpdate = true
@@ -413,7 +417,7 @@ public enum PGNParser {
             }
 
             // Recurse down this branch.
-            fastMergeMoves(from: sourceGame, into: &mergedGame, sourceParentIndex: sourceMoveIndex, mergedParentIndex: nextMergedIndex, fenIndex: &fenIndex)
+            fastMergeMoves(from: sourceGame, into: &mergedGame, sourceParentIndex: sourceMoveIndex, mergedParentIndex: nextMergedIndex, fenIndex: &fenIndex, sourceIsNewer: sourceIsNewer)
         }
     }
 
